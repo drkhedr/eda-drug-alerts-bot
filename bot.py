@@ -12,7 +12,7 @@ subscriber list; this program reads that list from it.
   python bot.py connect URL      # point Telegram at the deployed Worker
 
 Settings come from the environment: TELEGRAM_BOT_TOKEN (secret), TELEGRAM_CHANNEL (@name or
--100... id, optional), STATE_DIR (default ./state), MAX_NEW.
+-100... id, optional), TELEGRAM_ADMIN_ID (optional), STATE_DIR (default ./state), MAX_NEW.
 """
 import hashlib, hmac, html, json, logging, os, sys, tempfile, time
 from pathlib import Path
@@ -28,6 +28,7 @@ API = os.environ.get("TELEGRAM_API", "https://api.telegram.org")
 TEXT_LIMIT, CAPTION_LIMIT = 4096, 1024
 DETAIL_ATTEMPTS = 3   # checks to wait for an unreadable or missing PDF before sending just the link
 LATEST = 3
+WEB_BATCH = 10        # notices sent to the web app at a time
 
 
 class TelegramError(Exception):
@@ -90,6 +91,16 @@ class Worker:
     def set_latest(self, messages):
         self.call("PUT", "latest", messages)
 
+    def notice_index(self):
+        """What the web app holds: a list of {key, year, pending}."""
+        return self.call("GET", "notices")
+
+    def update_notices(self, put=(), remove=()):
+        self.call("PUT", "notices", {"put": list(put), "remove": list(remove)})
+
+    def set_status(self, status):
+        self.call("PUT", "status", status)
+
 
 def connected_worker(tg, token):
     """Telegram knows the Worker's address, so it needs no setting of its own."""
@@ -132,6 +143,37 @@ def official_media(url, fetcher):
         return ""
 
 
+def notice_key(rec):
+    return f"{rec['id']}|{rec['file_url']}"
+
+
+def notice_fields(rec):
+    """[key, Arabic label, value] for what can be shown of a notice, in messages and the web app."""
+    readable = bool(rec.get("reliable"))
+    fields = [("product", "المستحضر", rec["product"] if readable else rec["title"])]
+    if rec.get("recall_class"):
+        fields.append(("recall_class", "درجة السحب", rec["recall_class"]))
+    # On a counterfeit, the named company is usually the one being imitated, not the culprit.
+    company = "الشركة" if rec["type"] == "سحب" else "الشركة المذكورة في المنشور"
+    if readable:
+        fields += [(key, label, rec.get(key)) for label, key in (
+            ("التشغيلات", "batch_numbers"), (company, "company"), ("تاريخ الإنتاج", "manufacture_date"),
+            ("تاريخ الانتهاء", "expiry_date"), ("رقم التسجيل", "registration_number"),
+            ("السبب", "reason"), ("الإجراءات", "actions"), ("بيانات أخرى", "other"),
+            ("نصائح للمستهلكين", "consumer_advice"))]
+    return [list(f) for f in fields if f[2]]
+
+
+def web_notice(rec, pending):
+    """One notice for the web app. pending: how many more times to try reading its PDF."""
+    readable = bool(rec.get("reliable"))
+    return {"key": notice_key(rec), "pending": pending, "notice": {
+        "id": rec["id"], "year": rec["year"], "number": rec["number"], "type": rec["type"],
+        "title": rec["title"], "readable": readable, "fields": notice_fields(rec),
+        "file": encoded(rec["file_url"]), "photo": rec.get("photo_link", "") if readable else "",
+        "page": encoded(rec["page_url"])}}
+
+
 def compose(rec):
     """What to send for one notice. Every value is copied from the EDA; nothing is inferred.
 
@@ -144,18 +186,7 @@ def compose(rec):
     if rec.get("updated"):
         head.insert(0, "🔄 <b>تم تحديث ملف هذا المنشور على موقع الهيئة</b>")
     readable = bool(rec.get("reliable"))
-    fields = [("المستحضر", rec["product"] if readable else rec["title"])]
-    if rec.get("recall_class"):
-        fields.append(("درجة السحب", rec["recall_class"]))
-    # On a counterfeit, the named company is usually the one being imitated, not the culprit.
-    company = "الشركة" if rec["type"] == "سحب" else "الشركة المذكورة في المنشور"
-    if readable:
-        fields += [(label, rec.get(key)) for label, key in (
-            ("التشغيلات", "batch_numbers"), (company, "company"), ("تاريخ الإنتاج", "manufacture_date"),
-            ("تاريخ الانتهاء", "expiry_date"), ("رقم التسجيل", "registration_number"),
-            ("السبب", "reason"), ("الإجراءات", "actions"), ("بيانات أخرى", "other"),
-            ("نصائح للمستهلكين", "consumer_advice"))]
-    lines = head + [""] + [f"<b>{k}:</b> {e(v)}" for k, v in fields if v]
+    lines = head + [""] + [f"<b>{k}:</b> {e(v)}" for _, k, v in notice_fields(rec)]
     source = "المصدر: هيئة الدواء المصرية (بوت غير رسمي)"
     buttons = []
     if rec["file_url"]:
@@ -172,7 +203,7 @@ def compose(rec):
         kind = "document" if rec.get("pdf") else "text"
     elif len(text) > TEXT_LIMIT:
         return compose({**rec, "reliable": False})
-    return {"key": f"{rec['id']}|{rec['file_url']}", "kind": kind, "text": text, "buttons": buttons,
+    return {"key": notice_key(rec), "kind": kind, "text": text, "buttons": buttons,
             "file_url": rec["file_url"], "file_id": ""}
 
 
@@ -183,6 +214,7 @@ class Bot:
         self.fetcher = fetcher or crawler.Fetcher(2.0)
         self.tracker = crawler.NoticeTracker(folder)
         self.problems = []
+        self.listing = None   # the notices on the site now, once read without problems
 
     # --- notices -------------------------------------------------------------------------
 
@@ -198,6 +230,8 @@ class Bot:
     def look_for_new(self):
         records, problems = crawler.fetch_listing(self.fetcher, 1)
         self.problems += problems
+        if records and not problems:
+            self.listing = records
         if self.tracker.seen is None:
             if problems or not records:
                 self.problems.append("first check incomplete, nothing recorded")
@@ -311,6 +345,54 @@ class Bot:
                 d["outbox"].remove(msg)
                 self.state.save()
 
+    # --- web app -------------------------------------------------------------------------
+
+    def update_web(self, seconds):
+        """Copy the notices to the web app: every title at once, then the PDFs' details for as
+        long as the time allows. The rest follows in later runs."""
+        if not self.listing or self.state.d["held"]:   # held means the listing looks wrong
+            return
+        have = {n["key"]: n for n in self.worker.notice_index()}
+        current = {notice_key(r): r for r in self.listing}
+        years = {r["year"] for r in self.listing}
+        gone = [k for k, n in have.items() if n["year"] in years and k not in current]
+        if len(gone) > self.max_new:
+            log.warning("web app: %d notices left the site at once, kept", len(gone))
+            gone = []
+        new = [web_notice(r, DETAIL_ATTEMPTS if r["file_url"] else 0) for k, r in current.items() if k not in have]
+        if new or gone:
+            self.worker.update_notices(new, gone)
+        todo = [(r, have[k]["pending"] if k in have else DETAIL_ATTEMPTS)
+                for k, r in current.items() if r["file_url"]]
+        todo, done, end = [t for t in todo if t[1] > 0], [], time.monotonic() + seconds
+        for n, (rec, pending) in enumerate(todo, 1):
+            if time.monotonic() > end:
+                break
+            try:
+                done.append(web_notice(self.with_details(rec), 0))
+            except Exception as e:
+                log.warning("web app: %s: PDF not read (%s)", rec["id"], type(e).__name__)
+                done.append(web_notice(rec, pending - 1))
+            if len(done) == WEB_BATCH:
+                self.worker.update_notices(done)
+                done = []
+        if done:
+            self.worker.update_notices(done)
+
+    def publish(self, seconds):
+        """Update the web app and the admin panel. Alerts do not depend on this, so a failure
+        here is only logged and never counts as a failed check."""
+        d = self.state.d
+        for name, step in (
+                ("status", lambda: self.worker.set_status({
+                    "listing_ok": self.listing is not None, "problems": self.problems[:5],
+                    "waiting": len(d["outbox"]), "held": len(d["held"])})),
+                ("web app", lambda: self.update_web(seconds))):
+            try:
+                step()
+            except Exception as e:
+                log.warning("%s not updated: %s", name, e if isinstance(e, RuntimeError) else type(e).__name__)
+
     # --- runs ----------------------------------------------------------------------------
 
     def attempt(self, name, step):
@@ -343,15 +425,37 @@ class Bot:
         return self.state.d["bad_runs"] % 48 == 3
 
 
-def connect(tg, token, url):
+def admin_ids(tg, channel):
+    """Who may open the admin panel: TELEGRAM_ADMIN_ID, or else the channel's owner."""
+    ids = os.environ.get("TELEGRAM_ADMIN_ID", "").replace(" ", "")
+    if ids or not channel:
+        return ids
+    try:
+        admins = tg.call("getChatAdministrators", chat_id=channel)
+        return ",".join(str(a["user"]["id"]) for a in admins if a["status"] == "creator")
+    except TelegramError as e:
+        log.warning("The channel's owner could not be read, so nobody can open the admin panel: %s", e)
+        return ""
+
+
+def connect(tg, token, url, admins=""):
     Worker(url, token).subscribers()   # proves the Worker is up and shares our key
     tg.call("setWebhook", url=url.rstrip("/") + "/telegram", secret_token=derived(token, "webhook"),
             allowed_updates=["message", "my_chat_member"])
-    tg.call("setMyCommands", commands=[
+    commands = [
         {"command": "start", "description": "الاشتراك في التنبيهات"},
         {"command": "stop", "description": "إلغاء الاشتراك"},
         {"command": "latest", "description": "أحدث المنشورات"},
-        {"command": "help", "description": "عن البوت"}])
+        {"command": "help", "description": "عن البوت"}]
+    tg.call("setMyCommands", commands=commands)
+    tg.call("setChatMenuButton", menu_button={
+        "type": "web_app", "text": "المنشورات", "web_app": {"url": url.rstrip("/") + "/"}})
+    for admin in filter(None, admins.split(",")):
+        try:
+            tg.call("setMyCommands", commands=commands + [{"command": "admin", "description": "Admin panel"}],
+                    scope={"type": "chat", "chat_id": int(admin)})
+        except TelegramError as e:   # they have not opened the bot yet; /admin works anyway
+            log.warning("/admin was not added to the menu: %s", e)
 
 
 def main():
@@ -366,15 +470,15 @@ def main():
     if not token:
         print("TELEGRAM_BOT_TOKEN is not set yet.")
         return 0 if scheduled else 1   # no failure emails before setup is finished
+    tg, channel = Telegram(token), os.environ.get("TELEGRAM_CHANNEL", "").strip()
     if action == "worker-secrets":
         print(json.dumps({"TELEGRAM_BOT_TOKEN": token, "API_KEY": derived(token, "api"),
-                          "WEBHOOK_SECRET": derived(token, "webhook")}))
+                          "WEBHOOK_SECRET": derived(token, "webhook"), "ADMIN_IDS": admin_ids(tg, channel)}))
         return 0
-    tg, channel = Telegram(token), os.environ.get("TELEGRAM_CHANNEL", "").strip()
     if action == "connect":
         for wait in (5, 10, 20, 30, 0):   # a new workers.dev address takes a moment to work
             try:
-                connect(tg, token, sys.argv[2])
+                connect(tg, token, sys.argv[2], admin_ids(tg, channel))
                 return 0
             except RuntimeError as e:
                 log.warning("%s", e)
@@ -399,6 +503,8 @@ def main():
         bot.attempt("sending", bot.deliver)
     else:
         bot.check()
+        # Scheduled runs stay under a minute, because GitHub bills whole minutes.
+        bot.publish(10 if scheduled else 480)
     failed = bot.report()
     if scheduled:
         return 1 if bot.should_alert(failed) else 0

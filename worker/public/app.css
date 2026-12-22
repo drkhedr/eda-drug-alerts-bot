@@ -1,0 +1,55 @@
+/* In full screen, Telegram's own buttons and the phone's status bar sit on top of the page. */
+:root { --top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: var(--top); background: var(--green); z-index: 2; }
+header { background: var(--green); color: var(--on-green); padding: calc(var(--top) + 1.5rem) 1rem .5rem; }
+h1 { font-size: 1.5rem; font-weight: 700; line-height: 1.4; }
+#about { font-size: .875rem; margin-top: .25rem; opacity: .85; }
+header > *, .search > *, main, footer { max-width: 42rem; margin-inline: auto; }
+
+.search { position: sticky; top: var(--top); z-index: 1; background: var(--green); color: var(--on-green); padding: .75rem 1rem; }
+#q { display: block; width: 100%; height: 3.25rem; padding: 0 1rem; border: 0; border-radius: 6px;
+  background: var(--paper); color: var(--ink); font-size: 1.0625rem; appearance: none; }
+#q::placeholder { color: var(--muted); opacity: 1; }
+.filters { display: flex; gap: 1.5rem; margin-top: .5rem; }
+.filters button { background: none; border: 0; border-bottom: 3px solid transparent; padding: .5rem 0; min-height: 2.75rem; font-size: .9375rem; }
+.filters button[aria-pressed="true"] { border-color: currentColor; font-weight: 700; }
+
+main { padding: 0 1rem 1rem; }
+#status { padding: .875rem 0 .25rem; color: var(--muted); font-size: .875rem; }
+#list h2 { font-size: 1rem; font-weight: 700; padding: 1.5rem 0 .25rem; }
+#list h2 + p { color: var(--muted); font-size: .875rem; }
+
+details { border-bottom: 1px solid var(--line); }
+summary { list-style: none; cursor: pointer; padding: 1rem 0; }
+summary::-webkit-details-marker { display: none; }
+.what { display: flex; align-items: center; gap: .625rem; font-size: .8125rem; color: var(--muted); }
+.tag { background: var(--fraud); color: var(--on-tag); font-weight: 700; border-radius: 3px; padding: .125rem .5rem; }
+.tag.recall { background: var(--recall); }
+.what::after { content: ""; width: .5rem; height: .5rem; margin-inline-start: auto; margin-inline-end: .25rem;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+details[open] .what::after { transform: rotate(225deg); }
+.name { display: block; margin-top: .5rem; font-size: 1.0625rem; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.name span { display: block; }
+
+/* Batch numbers look the way they do on the pack: pressed into the foil. */
+.lots { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; margin-top: .625rem; font-size: .8125rem; }
+.lots > span:first-child { color: var(--muted); }
+.lot { background: var(--foil); color: var(--foil-ink); border-radius: 2px; padding: .1875rem .5rem; font-weight: 500;
+  letter-spacing: .06em; font-variant-numeric: tabular-nums; box-shadow: inset 0 1px 2px rgb(0 0 0 / .28); overflow-wrap: anywhere; }
+.lot.all { letter-spacing: 0; }
+.lot.hit { background: var(--hit); color: var(--hit-ink); font-weight: 700; }
+
+dl { margin: 0; padding-bottom: .25rem; }
+dt { font-size: .8125rem; color: var(--muted); }
+dd { margin: 0 0 .75rem; overflow-wrap: anywhere; }
+.unread { background: var(--sunk); border-radius: 6px; padding: .75rem; margin-bottom: 1rem; }
+.links { display: flex; flex-wrap: wrap; gap: .75rem; padding-bottom: 1.25rem; }
+.links a { font-size: .9375rem; font-weight: 600; text-decoration: none; min-height: 2.75rem;
+  display: inline-flex; align-items: center; padding: 0 1rem; border-radius: 6px; border: 1.5px solid var(--accent); }
+.links a:first-child { background: var(--green); color: var(--on-green); border-color: var(--green); }
+
+#none { padding: 1rem 0; }
+#none h2 { font-size: 1.125rem; margin-bottom: .5rem; }
+#none p + p { margin-top: .5rem; }
+#retry { min-height: 2.75rem; padding: 0 1.25rem; border: 0; border-radius: 6px; background: var(--green); color: var(--on-green); }
+footer { padding: 1rem 1rem calc(2rem + env(safe-area-inset-bottom)); color: var(--muted); font-size: .875rem; }

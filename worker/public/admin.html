@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Bot admin</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="admin.css">
+<script type="module" src="admin.js"></script>
+</head>
+<body>
+<header class="band">
+  <h1>Bot admin</h1>
+  <p id="health"></p>
+</header>
+<main>
+  <p id="gate" role="status">Loading…</p>
+  <div id="panel" hidden>
+    <dl id="numbers"></dl>
+    <section aria-labelledby="stats-h">
+      <h2 id="stats-h">Last 30 days</h2>
+      <div id="charts"></div>
+      <details><summary>Daily numbers as a table</summary><div class="scroll"><table id="table"></table></div></details>
+      <p class="note">Counting started when this panel was added. Days are in Cairo time.</p>
+    </section>
+    <section aria-labelledby="send-h">
+      <h2 id="send-h">Broadcast</h2>
+      <label for="text">Message to subscribers</label>
+      <textarea id="text" rows="6" maxlength="4096" dir="auto"></textarea>
+      <p class="note" id="length"></p>
+      <div class="actions">
+        <button type="button" id="test">Send to me only</button>
+        <button type="button" id="review" class="main">Review and send</button>
+      </div>
+      <p id="said" role="status"></p>
+      <h3>Sent broadcasts</h3>
+      <ul id="history"></ul>
+    </section>
+  </div>
+</main>
+<dialog id="confirm" aria-labelledby="confirm-h">
+  <h2 id="confirm-h"></h2>
+  <p id="preview" dir="auto"></p>
+  <p class="note">Sent messages can't be taken back. The channel doesn't get broadcasts.</p>
+  <div class="actions">
+    <button type="button" id="back">Keep editing</button>
+    <button type="button" id="send" class="main"></button>
+  </div>
+</dialog>
+</body>
+</html>
