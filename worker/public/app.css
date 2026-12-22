@@ -41,7 +41,7 @@ dt { font-size: .8125rem; color: var(--muted); }
 dd { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .unread { background: var(--sunk); border-radius: 6px; padding: .75rem; margin-bottom: 1rem; }
 .links { display: flex; flex-wrap: wrap; gap: .75rem; padding-bottom: 1.25rem; }
-.links a { font-family: Alexandria, system-ui, sans-serif; font-size: .9375rem; font-weight: 600; text-decoration: none; min-height: 2.75rem;
+.links a { font-size: .9375rem; font-weight: 600; text-decoration: none; min-height: 2.75rem;
   display: inline-flex; align-items: center; padding: 0 1rem; border-radius: 6px; border: 1.5px solid var(--accent); }
 .links a:first-child { background: var(--green); color: var(--on-green); border-color: var(--green); }
 
