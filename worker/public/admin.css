@@ -1,0 +1,44 @@
+main { max-width: 42rem; margin: auto; padding: 1.25rem 1rem calc(2rem + env(safe-area-inset-bottom)); }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.25rem; margin-bottom: .75rem; }
+h3 { font-size: 1rem; margin-top: 2rem; }
+section { margin-top: 2.25rem; }
+#gate, #health { margin-top: .5rem; }
+#health { padding: .75rem 1rem; border-radius: 6px; background: var(--sunk); overflow-wrap: anywhere; }
+#health.bad { background: var(--recall); color: var(--on-tag); }
+.note { color: var(--muted); font-size: .875rem; }
+
+#numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0; }
+#numbers dt { color: var(--muted); font-size: .875rem; }
+#numbers dd { margin: 0; font: 600 1.75rem/1.3 Alexandria, system-ui, sans-serif; }
+
+figure { margin: 1.75rem 0 0; }
+figcaption { display: flex; justify-content: space-between; gap: 1rem; font-size: .9375rem; min-height: 1.6em; }
+figcaption output { color: var(--muted); }
+svg { display: block; width: 100%; height: 110px; margin-top: .5rem; touch-action: pan-y; }
+.bar { fill: var(--accent); }
+.base, .top { stroke: var(--line); stroke-width: 1; }
+.cursor { fill: var(--sunk); }
+.axis { display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); }
+details { margin-top: 1.25rem; }
+summary { cursor: pointer; min-height: 2.75rem; line-height: 2.75rem; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .875rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: end; padding: .375rem .5rem; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: start; white-space: nowrap; }
+
+label { display: block; margin-bottom: .375rem; }
+textarea { width: 100%; padding: .75rem; border: 1px solid var(--muted); border-radius: 6px; background: var(--paper); font-family: inherit; line-height: 1.6; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .75rem; }
+button { min-height: 2.75rem; padding: 0 1rem; border-radius: 6px; border: 1.5px solid var(--accent); background: none; font-weight: 600; }
+button.main { background: var(--green); color: var(--on-green); border-color: var(--green); }
+button:disabled { opacity: .5; cursor: default; }
+#said { min-height: 1.6em; margin-top: .5rem; }
+#history { list-style: none; margin: 0; padding: 0; }
+#history li { padding: .875rem 0; border-bottom: 1px solid var(--line); }
+#history .message { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+progress { width: 100%; accent-color: var(--accent); }
+
+dialog { width: min(36rem, calc(100% - 2rem)); max-height: 85dvh; overflow: auto; border: 0; border-radius: 10px; padding: 1.25rem; background: var(--paper); color: var(--ink); }
+dialog::backdrop { background: rgb(0 0 0 / .55); }
+#preview { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--sunk); border-radius: 6px; padding: .75rem; margin-bottom: .75rem; }

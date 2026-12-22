@@ -1,7 +1,11 @@
-// Answers Telegram at once and keeps the subscriber list. GitHub finds and sends the alerts.
+// Answers Telegram at once, keeps the subscriber list and serves the web app and admin panel.
+// GitHub finds and sends the alerts. Files in public/ are served without reaching this code.
 //   POST /telegram         Telegram's webhook, accepted only with the secret header
 //   /api/*                 the GitHub job, accepted only with the API key
-import { DurableObject } from "cloudflare:workers";
+//   GET /notices.json      what the web app shows; public, like the notices themselves
+//   /admin/api/*           the admin panel, accepted only with Telegram's signed proof of who is asking
+import { adminFrom, isAdmin, same, telegram } from "./telegram.js";
+export { Store } from "./store.js";
 
 const HELP = `هذا بوت غير رسمي ينقل منشورات السحب والغش التجاري التي تنشرها هيئة الدواء المصرية.
 
@@ -16,42 +20,9 @@ const UNSUBSCRIBED = "تم إلغاء اشتراكك ولن تصلك تنبيه�
 const NOT_SUBSCRIBED = "أنت غير مشترك. أرسل /start للاشتراك.";
 const NO_LATEST = "أحدث المنشورات غير متاحة الآن. أعد المحاولة لاحقا.";
 
-export class Store extends DurableObject {
-  constructor(ctx, env) {
-    super(ctx, env);
-    this.sql = ctx.storage.sql;
-    this.sql.exec("CREATE TABLE IF NOT EXISTS subscribers (id INTEGER PRIMARY KEY)");
-  }
-  add(id) {
-    return this.sql.exec("INSERT OR IGNORE INTO subscribers VALUES (?) RETURNING id", id).toArray().length > 0;
-  }
-  remove(ids) {
-    let n = 0;
-    for (const id of ids) n += this.sql.exec("DELETE FROM subscribers WHERE id = ? RETURNING id", id).toArray().length;
-    return n;
-  }
-  list() {
-    return this.sql.exec("SELECT id FROM subscribers ORDER BY id").toArray().map((r) => r.id);
-  }
-  async setLatest(messages) { await this.ctx.storage.put("latest", messages); }
-  async getLatest() { return (await this.ctx.storage.get("latest")) ?? []; }
-}
+const button = (text, url) => ({ reply_markup: { inline_keyboard: [[{ text, web_app: { url } }]] } });
 
-async function same(a, b) {
-  const digest = (s) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(s ?? ""));
-  const [x, y] = await Promise.all([digest(a), digest(b)]);
-  return Boolean(b) && crypto.subtle.timingSafeEqual(x, y);
-}
-
-async function telegram(env, method, body) {
-  const r = await fetch(`${env.TELEGRAM_API ?? "https://api.telegram.org"}/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-  });
-  if (!r.ok) console.error(`${method} failed: ${r.status}`);
-  await r.body?.cancel();
-}
-
-async function handle(update, env, store) {
+async function handle(update, env, store, origin) {
   const member = update.my_chat_member;
   if (member) {
     const { chat, from, new_chat_member: now } = member;
@@ -65,9 +36,10 @@ async function handle(update, env, store) {
   const m = update.message;
   if (m?.chat?.type !== "private") return;
   const id = m.chat.id;
-  const say = (text) => telegram(env, "sendMessage", { chat_id: id, text });
+  const say = (text, extra) => telegram(env, "sendMessage", { chat_id: id, text, ...extra });
+  const browse = button("تصفح المنشورات وابحث فيها", `${origin}/`);
   const command = (m.text ?? "").trim().split(/\s+/)[0].split("@")[0].toLowerCase();
-  if (command === "/start") return say((await store.add(id)) ? SUBSCRIBED : ALREADY);
+  if (command === "/start") return say((await store.add(id)) ? SUBSCRIBED : ALREADY, browse);
   if (command === "/stop") return say((await store.remove([id])) ? UNSUBSCRIBED : NOT_SUBSCRIBED);
   if (command === "/latest") {
     const latest = await store.getLatest();
@@ -78,21 +50,52 @@ async function handle(update, env, store) {
     }
     return;
   }
-  return say(HELP);
+  if (command === "/admin" && isAdmin(env, m.from?.id)) {
+    return say("Stats and broadcasts:", button("Open admin panel", `${origin}/admin`));
+  }
+  return say(HELP, browse);
+}
+
+async function admin(route, request, env, store) {
+  const id = await adminFrom(request.headers.get("authorization")?.replace(/^tma /, ""), env);
+  if (!id) return new Response("Forbidden", { status: 403 });
+  if (route === "GET /admin/api/overview") return Response.json(await store.overview());
+  if (request.method !== "POST") return new Response("Not found", { status: 404 });
+  const body = await request.json();
+  if (route === "POST /admin/api/stop") {
+    await store.cancelBroadcast(String(body.id));
+    return Response.json("ok");
+  }
+  const text = String(body.text ?? "").trim();
+  if (!text || text.length > 4096) return Response.json("length", { status: 400 });
+  if (route === "POST /admin/api/test") {
+    return Response.json((await telegram(env, "sendMessage", { chat_id: id, text })).ok ? "ok" : "failed");
+  }
+  if (route === "POST /admin/api/broadcast" && /^[\w-]{16,64}$/.test(body.id)) {
+    return Response.json(await store.startBroadcast(body.id, text));
+  }
+  return new Response("Not found", { status: 404 });
 }
 
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
+    const { pathname, origin } = new URL(request.url);
     const route = `${request.method} ${pathname}`;
     const store = env.STORE.get(env.STORE.idFromName("main"));
     if (route === "POST /telegram") {
       if (!(await same(request.headers.get("x-telegram-bot-api-secret-token"), env.WEBHOOK_SECRET))) {
         return new Response("Forbidden", { status: 403 });
       }
-      await handle(await request.json(), env, store);
+      await handle(await request.json(), env, store, origin);
       return new Response("ok");
     }
+    if (route === "GET /notices.json") {
+      const known = request.headers.get("if-none-match")?.match(/"(.*)"/)?.[1];
+      const { body, etag } = await store.notices(known);
+      const headers = { etag: `W/"${etag}"`, "cache-control": "no-cache", "content-type": "application/json; charset=utf-8" };
+      return new Response(body ?? null, { status: body ? 200 : 304, headers });
+    }
+    if (pathname.startsWith("/admin/api/")) return admin(route, request, env, store);
     if (pathname.startsWith("/api/")) {
       if (!(await same(request.headers.get("authorization"), env.API_KEY && `Bearer ${env.API_KEY}`))) {
         return new Response("Forbidden", { status: 403 });
@@ -101,6 +104,12 @@ export default {
       if (route === "POST /api/unsubscribe") return Response.json(await store.remove(await request.json()));
       if (route === "PUT /api/latest") {
         await store.setLatest(await request.json());
+        return Response.json(true);
+      }
+      if (route === "GET /api/notices") return Response.json(await store.noticeIndex());
+      if (route === "PUT /api/notices") return Response.json(await store.updateNotices(await request.json()));
+      if (route === "PUT /api/status") {
+        await store.setStatus(await request.json());
         return Response.json(true);
       }
     }
