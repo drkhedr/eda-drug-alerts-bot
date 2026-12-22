@@ -1,4 +1,4 @@
-import { el, telegram } from "./theme.js";
+import { el, ready, telegram } from "./theme.js";
 import { index, lotMatches, lots, search } from "./search.js";
 
 const $ = (id) => document.getElementById(id);
@@ -114,5 +114,11 @@ for (const b of document.querySelectorAll("[data-type]")) {
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a[target]");
   if (a && telegram?.initData) { e.preventDefault(); telegram.openLink(a.href); }
+});
+ready.then(() => {
+  // On phones only: on a computer this would take over the whole monitor.
+  if (telegram?.initData && ["ios", "android"].includes(telegram.platform) && telegram.isVersionAtLeast("8.0")) {
+    telegram.requestFullscreen();
+  }
 });
 load();

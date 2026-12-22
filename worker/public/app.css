@@ -1,9 +1,12 @@
-header { background: var(--green); color: var(--on-green); padding: 1.5rem 1rem .5rem; }
+/* In full screen, Telegram's own buttons and the phone's status bar sit on top of the page. */
+:root { --top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: var(--top); background: var(--green); z-index: 2; }
+header { background: var(--green); color: var(--on-green); padding: calc(var(--top) + 1.5rem) 1rem .5rem; }
 h1 { font-size: 1.5rem; font-weight: 700; line-height: 1.4; }
 #about { font-size: .875rem; margin-top: .25rem; opacity: .85; }
 header > *, .search > *, main, footer { max-width: 42rem; margin-inline: auto; }
 
-.search { position: sticky; top: 0; z-index: 1; background: var(--green); color: var(--on-green); padding: .75rem 1rem; }
+.search { position: sticky; top: var(--top); z-index: 1; background: var(--green); color: var(--on-green); padding: .75rem 1rem; }
 #q { display: block; width: 100%; height: 3.25rem; padding: 0 1rem; border: 0; border-radius: 6px;
   background: var(--paper); color: var(--ink); font-size: 1.0625rem; appearance: none; }
 #q::placeholder { color: var(--muted); opacity: 1; }
