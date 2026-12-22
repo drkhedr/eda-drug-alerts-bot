@@ -65,6 +65,17 @@ export class Store extends DurableObject {
     if (status.listing_ok) await this.ctx.storage.put("checked", Date.now());
     this.page = null;
   }
+  // When the last check finished or was started from here, whichever is later.
+  async lastCheck() {
+    const status = await this.ctx.storage.get("status");
+    return Math.max(status?.at ?? 0, (await this.ctx.storage.get("started")) ?? 0);
+  }
+  async checkStarted() { await this.ctx.storage.put("started", Date.now()); }
+  async mayRemind(every) {
+    if (Date.now() - ((await this.ctx.storage.get("reminded")) ?? 0) < every) return false;
+    await this.ctx.storage.put("reminded", Date.now());
+    return true;
+  }
   async notices(etag) {
     this.count("opens");
     if (!this.page) {

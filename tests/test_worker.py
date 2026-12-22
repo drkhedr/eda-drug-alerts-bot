@@ -17,11 +17,13 @@ TOKEN, URL = "1:TEST", "http://127.0.0.1:8799"
 def tg(tmp_path_factory):
     fake = Fake()
     secrets = subprocess.run([sys.executable, DIR.parent / "bot.py", "worker-secrets"], check=True, text=True,
-                             capture_output=True, env={**os.environ, "TELEGRAM_BOT_TOKEN": TOKEN, "TELEGRAM_ADMIN_ID": "42"}).stdout
+                             capture_output=True, env={**os.environ, "TELEGRAM_BOT_TOKEN": TOKEN, "TELEGRAM_ADMIN_ID": "42",
+                                                        "CHECK_TRIGGER_TOKEN": "PAT", "GITHUB_REPOSITORY": "me/repo"}).stdout
     args = [f"{k}:{v}" for k, v in json.loads(secrets).items()]
     args.append(f"TELEGRAM_API:http://127.0.0.1:{fake.srv.server_port}")
+    args.append(f"GITHUB_API:http://127.0.0.1:{fake.srv.server_port}")
     env = {k: v for k, v in os.environ.items() if "proxy" not in k.lower()}
-    p = subprocess.Popen(["npx", "wrangler", "dev", "--port", "8799", "--persist-to",
+    p = subprocess.Popen(["npx", "wrangler", "dev", "--test-scheduled", "--port", "8799", "--persist-to",
                           str(tmp_path_factory.mktemp("w"))] + [x for a in args for x in ("--var", a)],
                          cwd=DIR, env=env, start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -114,6 +116,22 @@ def test_private_channel_id_is_told_to_whoever_added_the_bot(tg):
                              "new_chat_member": {"status": "administrator"}}})
     d = tg.sent[0][2]
     assert d["chat_id"] == "9" and "-1001" in d["text"]
+
+
+def test_worker_starts_checks_only_when_due(tg):
+    """Must run before a test that stores a status, which makes the next check not due."""
+    def tick():
+        tg.github.clear(); tg.sent.clear()
+        assert requests.get(URL + "/__scheduled", params={"cron": "*/10 * * * *"}, timeout=20).status_code == 200
+        return list(tg.github)
+    tg.github_status = 401
+    assert len(tick()) == 1 and [s[0] for s in tg.sent] == ["42"]     # the admin hears the token failed
+    assert len(tick()) == 1 and not tg.sent                           # once a day only
+    tg.github_status = 204
+    path, auth, body = tick()[0]
+    assert path == "/repos/me/repo/actions/workflows/bot.yml/dispatches" and auth == "Bearer PAT"
+    assert body == {"ref": "main", "inputs": {"action": "scheduled-check"}}
+    assert tick() == []                                               # one was started just now
 
 
 def test_admin_panel_refuses_everyone_else(tg, people):

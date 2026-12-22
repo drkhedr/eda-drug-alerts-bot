@@ -7,8 +7,8 @@ Telegram bot that watches the Egyptian Drug Authority's page of recall (سحب) 
   and keeps the subscriber list.
 - **Web app** (`worker/public/`): the same Worker serves a page, opened from the bot's menu button,
   where people browse and search the notices, and an admin panel with stats and broadcasts.
-- **GitHub Actions** (`bot.py`, `.github/workflows/bot.yml`): checks the EDA page at :07 and :37 every
-  hour, reads the PDFs and sends the alerts. GitHub can start a run late or skip one.
+- **GitHub Actions** (`bot.py`, `.github/workflows/bot.yml`): checks the EDA page about every 30 minutes,
+  reads the PDFs and sends the alerts. The Worker starts these checks, see below.
 
 ## Setup (in a phone browser; the GitHub app cannot add secrets)
 
@@ -28,6 +28,19 @@ Private channel: after step 4, send the bot `/start`, then add it to the channel
 with the channel's id (`-100...`), which goes in `TELEGRAM_CHANNEL`.
 
 If setup says the Cloudflare token can see several accounts, add the variable `CLOUDFLARE_ACCOUNT_ID`.
+
+## Starting the checks on time
+
+GitHub's own schedule can be late or skip runs, so the Worker starts the checks. Every
+10 minutes it looks at when the last check was, and starts one if that was over 25 minutes ago. GitHub's
+schedule stays on as a backup. This needs a GitHub token:
+
+1. Create a fine-grained personal access token limited to **only this repository**, with the repository
+   permission **Actions: Read and write** and nothing else.
+2. Save it as the secret `CHECK_TRIGGER_TOKEN`, then run the workflow with `setup`.
+
+Without the token, only GitHub's schedule starts checks. If GitHub stops accepting the token, for
+example because it expired, the bot messages the admin once a day.
 
 ## Admin panel
 
