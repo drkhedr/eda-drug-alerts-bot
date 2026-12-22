@@ -473,7 +473,10 @@ def main():
     tg, channel = Telegram(token), os.environ.get("TELEGRAM_CHANNEL", "").strip()
     if action == "worker-secrets":
         print(json.dumps({"TELEGRAM_BOT_TOKEN": token, "API_KEY": derived(token, "api"),
-                          "WEBHOOK_SECRET": derived(token, "webhook"), "ADMIN_IDS": admin_ids(tg, channel)}))
+                          "WEBHOOK_SECRET": derived(token, "webhook"), "ADMIN_IDS": admin_ids(tg, channel),
+                          # Let the Worker start the checks; without the token it leaves them to GitHub.
+                          "CHECK_TRIGGER_TOKEN": os.environ.get("CHECK_TRIGGER_TOKEN", "").strip(),
+                          "GITHUB_REPO": os.environ.get("GITHUB_REPOSITORY", "")}))
         return 0
     if action == "connect":
         for wait in (5, 10, 20, 30, 0):   # a new workers.dev address takes a moment to work

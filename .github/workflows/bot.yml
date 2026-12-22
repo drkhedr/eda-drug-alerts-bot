@@ -7,7 +7,7 @@ on:
       action:
         description: What to do (setup also updates the Cloudflare part)
         type: choice
-        options: [setup, check, test-channel, send-held, drop-held]
+        options: [setup, check, test-channel, send-held, drop-held, scheduled-check]
         default: setup
 permissions:
   contents: write
@@ -36,6 +36,7 @@ jobs:
           ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           TELEGRAM_CHANNEL: ${{ vars.TELEGRAM_CHANNEL }}
           TELEGRAM_ADMIN_ID: ${{ vars.TELEGRAM_ADMIN_ID }}
+          CHECK_TRIGGER_TOKEN: ${{ secrets.CHECK_TRIGGER_TOKEN }}
           WRANGLER_SEND_METRICS: "false"
         run: |
           set -euo pipefail
@@ -53,10 +54,10 @@ jobs:
       - name: Run the bot
         env:
           TELEGRAM_CHANNEL: ${{ vars.TELEGRAM_CHANNEL }}
-          SCHEDULED: ${{ github.event_name == 'schedule' }}
+          SCHEDULED: ${{ github.event_name == 'schedule' || inputs.action == 'scheduled-check' }}
           ACTION: ${{ inputs.action || 'check' }}
         run: |
-          [ "$ACTION" != setup ] || ACTION=check
+          case "$ACTION" in setup|scheduled-check) ACTION=check;; esac
           python bot.py "$ACTION"
       - name: Remember what was sent
         if: always()
