@@ -1,0 +1,5 @@
+__pycache__/
+*.part
+.env
+node_modules/
+.wrangler/
