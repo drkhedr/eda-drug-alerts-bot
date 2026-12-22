@@ -1,9 +1,11 @@
 // Answers Telegram at once, keeps the subscriber list and serves the web app and admin panel.
 // GitHub finds and sends the alerts. Files in public/ are served without reaching this code.
+//   every 10 minutes       starts the GitHub job when a check is due
 //   POST /telegram         Telegram's webhook, accepted only with the secret header
 //   /api/*                 the GitHub job, accepted only with the API key
 //   GET /notices.json      what the web app shows; public, like the notices themselves
 //   /admin/api/*           the admin panel, accepted only with Telegram's signed proof of who is asking
+import { startCheck } from "./schedule.js";
 import { adminFrom, isAdmin, same, telegram } from "./telegram.js";
 export { Store } from "./store.js";
 
@@ -114,5 +116,8 @@ export default {
       }
     }
     return new Response("Not found", { status: 404 });
+  },
+  async scheduled(event, env) {
+    await startCheck(env, env.STORE.get(env.STORE.idFromName("main")));
   },
 };

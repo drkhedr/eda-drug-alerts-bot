@@ -13,6 +13,7 @@ import bot as B
 class Fake:
     def __init__(self):
         self.sent, self.fail = [], {}
+        self.github, self.github_status = [], 204
         fake = self
 
         class H(BaseHTTPRequestHandler):
@@ -21,6 +22,10 @@ class Fake:
             def do_POST(self):
                 raw = self.rfile.read(int(self.headers["Content-Length"] or 0))
                 method = self.path.rsplit("/", 1)[1]
+                if method == "dispatches":
+                    fake.github.append((self.path, self.headers["Authorization"], json.loads(raw)))
+                    self.send_response(fake.github_status); self.end_headers()
+                    return
                 if "multipart" in self.headers.get("Content-Type", ""):
                     chat = raw.split(b'name="chat_id"\r\n\r\n')[1].split(b"\r\n")[0].decode()
                     data = {"chat_id": chat, "upload": b"%PDF" in raw}
