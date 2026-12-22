@@ -11,14 +11,16 @@
 <script type="module" src="admin.js"></script>
 </head>
 <body>
-<main>
+<header class="band">
   <h1>Bot admin</h1>
+  <p id="health"></p>
+</header>
+<main>
   <p id="gate" role="status">Loading…</p>
   <div id="panel" hidden>
-    <p id="health"></p>
+    <dl id="numbers"></dl>
     <section aria-labelledby="stats-h">
-      <h2 id="stats-h">Stats</h2>
-      <dl id="numbers"></dl>
+      <h2 id="stats-h">Last 30 days</h2>
       <div id="charts"></div>
       <details><summary>Daily numbers as a table</summary><div class="scroll"><table id="table"></table></div></details>
       <p class="note">Counting started when this panel was added. Days are in Cairo time.</p>

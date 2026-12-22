@@ -23,6 +23,7 @@ function refused() {
   clearTimeout(timer);
   $("confirm").close();
   $("panel").hidden = true;
+  $("health").textContent = "";
   $("gate").hidden = false;
   $("gate").textContent = telegram?.initData
     ? "This panel opens only for the bot's admin. If that's you, close it and send /admin to the bot again."
@@ -81,17 +82,17 @@ function chart(key, title) {
   svg.addEventListener("pointermove", point);
   svg.addEventListener("pointerdown", point);
   svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") leave(); });
-  return el("figure", {}, el("figcaption", {}, title, out), svg,
+  return el("figure", { class: key }, el("figcaption", {}, title, out), svg,
     el("div", { class: "axis" }, el("span", {}, shortDay(data.days[0].day)), el("span", {}, "Today")));
 }
 
 function stats() {
   const today = data.days.at(-1), n = data.notices;
   $("numbers").replaceChildren(...[
-    ["Subscribers", whole(data.subscribers)], ["Subscribed today", whole(today.joined)],
-    ["Web app opens today", whole(today.opens)],
-    [n.waiting ? `Notices (${n.waiting} PDFs still to read)` : "Notices in the web app", whole(n.total)],
-  ].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))));
+    ["subscribers", "Subscribers", whole(data.subscribers)], ["joined", "Subscribed today", whole(today.joined)],
+    ["opens", "Web app opens today", whole(today.opens)],
+    ["notices", n.waiting ? `Notices (${n.waiting} PDFs still to read)` : "Notices in the web app", whole(n.total)],
+  ].map(([name, k, v]) => el("div", { class: name }, el("dt", {}, k), el("dd", {}, v))));
   $("charts").replaceChildren(chart("joined", "New subscribers per day"), chart("opens", "Web app opens per day"));
   $("table").replaceChildren(
     el("thead", {}, el("tr", {}, el("th", {}, "Day"), ...COLUMNS.map(([, name]) => el("th", {}, name)))),
@@ -100,11 +101,13 @@ function stats() {
 }
 
 function history() {
-  const names = { sending: "Sending", done: "Sent", stopped: "Stopped", error: "Stopped: Telegram refused the bot's token" };
+  const names = { sending: "Sending", done: "Sent", stopped: "Stopped", error: "Failed" };
   const items = data.broadcasts.map((b) => {
     const handled = b.sent + b.blocked + b.failed;
     const item = el("li", {}, el("p", { class: "message", dir: "auto" }, b.text),
-      el("p", { class: "note" }, [`${names[b.status]} to ${whole(b.sent)} of ${people(b.total)}, ${ago(b.created)}.`,
+      el("p", { class: "note" }, el("span", { class: `state ${b.status}` }, names[b.status]),
+        [`${whole(b.sent)} of ${people(b.total)}, ${ago(b.created)}.`,
+        b.status === "error" && "Telegram refused the bot's token.",
         b.blocked && `${b.blocked} had blocked the bot and were removed.`,
         b.failed && `${b.failed} failed.`].filter(Boolean).join(" ")));
     if (b.status === "sending") {

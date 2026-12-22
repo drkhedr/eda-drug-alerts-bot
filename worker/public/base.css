@@ -1,6 +1,10 @@
-@font-face { font-family: Alexandria; src: url(fonts/alexandria-arabic-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap;
+@font-face { font-family: Plex; src: url(fonts/plex-arabic-400.woff2) format("woff2"); font-weight: 400; font-display: swap;
   unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
-@font-face { font-family: Alexandria; src: url(fonts/alexandria-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap;
+@font-face { font-family: Plex; src: url(fonts/plex-arabic-700.woff2) format("woff2"); font-weight: 700; font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: Plex; src: url(fonts/plex-latin-400.woff2) format("woff2"); font-weight: 400; font-display: swap;
+  unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F, U+2122, U+2212; }
+@font-face { font-family: Plex; src: url(fonts/plex-latin-700.woff2) format("woff2"); font-weight: 700; font-display: swap;
   unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F, U+2122, U+2212; }
 
 :root {
@@ -19,9 +23,9 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--paper); color: var(--ink); line-height: 1.6;
-  font: 1rem/1.6 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
-h1, h2, h3, summary, button, input { font-family: Alexandria, system-ui, sans-serif; }
+body { margin: 0; background: var(--paper); color: var(--ink);
+  font: 1rem/1.6 Plex, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+button, input, textarea { font-family: inherit; }
 h1, h2, h3, p { margin: 0; }
 button, input, textarea { font-size: 1rem; color: inherit; }
 button { cursor: pointer; }
