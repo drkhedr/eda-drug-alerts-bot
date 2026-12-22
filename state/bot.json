@@ -1,0 +1,11 @@
+{
+ "outbox": [],
+ "held": [],
+ "attempts": {},
+ "latest": [
+  "2026-116|https://edaegypt.gov.eg/media/nsfchmod/conventine-%D9%86%D8%B4%D8%B1.pdf",
+  "2026-115|https://edaegypt.gov.eg/media/jbsljlwz/painomove%D9%86%D8%B4%D8%B1.pdf",
+  "2026-114|https://edaegypt.gov.eg/media/1d0o2k4s/mundohex%D9%86%D8%B4%D8%B1.pdf"
+ ],
+ "bad_runs": 0
+}
