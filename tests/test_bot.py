@@ -53,6 +53,7 @@ class Fake:
 class FakeWorker:
     def __init__(self):
         self.ids, self.latest, self.down = [], None, False
+        self.web, self.puts, self.status = {}, 0, None
 
     def subscribers(self):
         if self.down:
@@ -64,6 +65,20 @@ class FakeWorker:
 
     def set_latest(self, messages):
         self.latest = messages
+
+    def notice_index(self):
+        if self.down:
+            raise RuntimeError("Cloudflare Worker: HTTP 404")
+        return [{"key": k, "year": n["notice"]["year"], "pending": n["pending"]} for k, n in self.web.items()]
+
+    def update_notices(self, put=(), remove=()):
+        self.puts += 1
+        self.web.update({n["key"]: n for n in put})
+        for k in remove:
+            del self.web[k]
+
+    def set_status(self, status):
+        self.status = status
 
 
 def rec(n, **k):
@@ -202,6 +217,66 @@ def test_incomplete_first_check_records_nothing(env):
 def test_long_notice_falls_back_to_pdf():
     m = B.compose({**rec(3), "reliable": True, "pdf": True, "product": "x", "reason": "س" * 5000})
     assert m["kind"] == "document" and len(m["text"]) < 1024
+
+
+def checked(make, seconds=60):
+    b = make(); b.check(); b.publish(seconds)
+    return b
+
+
+def test_web_app_gets_titles_first_then_details(env):
+    fake, site, make = env
+    checked(make, seconds=-1)
+    web = fake.worker.web
+    assert len(web) == 2 and all(n["pending"] == 3 and not n["notice"]["readable"] for n in web.values())
+    checked(make)
+    n = next(iter(web.values()))
+    assert n["pending"] == 0 and ["batch_numbers", "التشغيلات", "A1"] in n["notice"]["fields"]
+    puts = fake.worker.puts; checked(make)
+    assert fake.worker.puts == puts                 # nothing left to do, so nothing is sent
+    assert fake.worker.status == {"listing_ok": True, "problems": [], "waiting": 0, "held": 0}
+
+
+def test_web_app_follows_replaced_files_and_stops_retrying_broken_ones(env):
+    fake, site, make = env
+    checked(make)
+    site["records"][0]["file_url"] = "https://edaegypt.gov.eg/media/y/2.pdf"; site["pdf_error"] = True
+    for _ in range(4):
+        checked(make)
+    web = fake.worker.web
+    assert len(web) == 2 and web["2026-2|https://edaegypt.gov.eg/media/y/2.pdf"]["pending"] == 0
+
+
+def test_web_app_ignores_a_listing_that_looks_wrong(env):
+    fake, site, make = env
+    site["records"] = [rec(n) for n in range(30, 0, -1)]; checked(make)
+    site["records"] = [rec(1)]; checked(make)
+    assert len(fake.worker.web) == 30
+    site["problems"] = ["2026 listing: timeout"]; site["records"] = []; b = checked(make)
+    assert len(fake.worker.web) == 30 and not fake.worker.status["listing_ok"] and b.problems
+
+
+def test_web_app_failure_never_counts_as_a_failed_check(env):
+    fake, site, make = env
+    b = make(); b.check(); fake.worker.down = True
+    b.publish(60)
+    assert not b.problems
+
+
+def test_unreadable_notice_shows_no_details_in_web_app():
+    n = B.web_notice({**rec(3), "reliable": False, "product": "wrong", "batch_numbers": "X9", "photo_link": "p"}, 0)
+    assert "X9" not in json.dumps(n) and "wrong" not in json.dumps(n) and not n["notice"]["photo"]
+
+
+def test_admin_is_the_channel_owner_unless_set(monkeypatch):
+    class T:
+        def call(self, method, **k):
+            assert method == "getChatAdministrators" and k["chat_id"] == "@chan"
+            return [{"status": "administrator", "user": {"id": 5}}, {"status": "creator", "user": {"id": 9}}]
+    monkeypatch.delenv("TELEGRAM_ADMIN_ID", raising=False)
+    assert B.admin_ids(T(), "@chan") == "9" and B.admin_ids(T(), "") == ""
+    monkeypatch.setenv("TELEGRAM_ADMIN_ID", "11, 12")
+    assert B.admin_ids(T(), "@chan") == "11,12"
 
 
 def test_token_never_in_errors(monkeypatch):

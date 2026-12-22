@@ -5,6 +5,8 @@ Telegram bot that watches the Egyptian Drug Authority's page of recall (سحب) 
 
 - **Cloudflare Worker** (`worker/`, free plan): answers `/start`, `/stop`, `/latest`, `/help` at once
   and keeps the subscriber list.
+- **Web app** (`worker/public/`): the same Worker serves a page, opened from the bot's menu button,
+  where people browse and search the notices, and an admin panel with stats and broadcasts.
 - **GitHub Actions** (`bot.py`, `.github/workflows/bot.yml`): checks the EDA page at :07 and :37 every
   hour, reads the PDFs and sends the alerts. GitHub can start a run late or skip one.
 
@@ -27,6 +29,25 @@ with the channel's id (`-100...`), which goes in `TELEGRAM_CHANNEL`.
 
 If setup says the Cloudflare token can see several accounts, add the variable `CLOUDFLARE_ACCOUNT_ID`.
 
+## Admin panel
+
+Send the bot `/admin`. Only the admin gets the button, and the Worker checks Telegram's signature on
+every request, so the page's address alone shows nothing. The admin is the owner of the channel in
+`TELEGRAM_CHANNEL`. To choose someone else, or several people, set the variable `TELEGRAM_ADMIN_ID`
+to their Telegram ids, separated by commas. Changes apply after the next `setup` run.
+
+- Broadcasts go to subscribers, not to the channel, in batches of 40 to fit Cloudflare's free plan:
+  very roughly 10 minutes for 5,000 people. People who blocked the bot are removed.
+- Stats are daily totals; who opened the web app or used a command is not recorded.
+
+## Web app
+
+- It shows the notices of the two newest years on the EDA page. Older ones it already has are kept.
+- Each check adds new notices. The PDFs' details are filled in over several runs: up to 8 minutes in
+  a run started by hand, 10 seconds in a scheduled one.
+- If updating it fails, the run's log says so, but alerts continue and it is not a failed check.
+- An Arabic spelling also finds English names that sound alike, listed separately as a guess.
+
 ## Behaviour
 
 - Details are copied from the notice's PDF. If they cannot be read reliably, the PDF itself is sent.
@@ -42,10 +63,11 @@ If setup says the Cloudflare token can see several accounts, add the variable `C
 - The Worker accepts Telegram's calls only with a secret header, and the GitHub job only with a key.
   Both are derived from the bot token. If you change the token in BotFather, update the GitHub
   secret and run `setup` again.
+- The admin panel accepts Telegram's proof of identity for 6 hours after it is opened.
 - Subscriber chat ids live in the Worker's storage. `state/` here lists handled notices, plus the ids
   still waiting for an alert that failed to send. Keep this repository private.
 
 ## Tests
 
-`pip install -r requirements.txt pytest`, `npm install` in `worker/`, then `pytest`. They use local
+`pip install -r requirements.txt pytest`, `npm install` in `worker/`, then `pytest` and `node --test tests/test_search.mjs`. They use local
 stand-ins for Telegram and Cloudflare's local runtime. `crawler/` is a copy of the project's crawler.

@@ -1,0 +1,60 @@
+:root, :root[data-theme] { --green: #2b2a78; }
+:root { --joined: #257de0; --opens: #6a4ce2; --good: #0a7a3a; --busy: #1f66c4; --warn: #a34a00; --bad: #b4232a; }
+:root[data-theme="dark"] { --joined: #338ced; --opens: #9887ef; }
+
+.band { background: var(--green); color: #fff; padding: 1.25rem 1rem 3.75rem; }
+.band > *, main { max-width: 42rem; margin-inline: auto; }
+main { padding: 0 1rem calc(2rem + env(safe-area-inset-bottom)); }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.25rem; margin-bottom: .75rem; }
+h3 { font-size: 1rem; margin-top: 2rem; }
+section { margin-top: 2.25rem; }
+#gate { padding-top: 1.25rem; }
+#health { margin-top: .625rem; padding: .625rem .875rem; border-radius: 6px; background: var(--good); overflow-wrap: anywhere; }
+#health:empty { display: none; }
+#health.bad { background: var(--bad); }
+.note { color: var(--muted); font-size: .875rem; }
+
+#numbers { display: grid; grid-template-columns: 1fr 1fr; gap: .625rem; margin: -2.75rem 0 0; }
+#numbers div { padding: .75rem .875rem; border-radius: 8px; color: #fff; display: flex; flex-direction: column; justify-content: space-between; }
+#numbers .subscribers { background: #0a7a5c; }
+#numbers .joined { background: #1f66c4; }
+#numbers .opens { background: #6a4ce2; }
+#numbers .notices { background: #b8480f; }
+#numbers dt { font-size: .875rem; line-height: 1.4; }
+#numbers dd { margin: 0; font-size: 2rem; font-weight: 700; line-height: 1.3; }
+
+figure { margin: 1.75rem 0 0; }
+figcaption { display: flex; justify-content: space-between; gap: 1rem; font-size: .9375rem; min-height: 1.6em; }
+figcaption output { color: var(--muted); }
+svg { display: block; width: 100%; height: 110px; margin-top: .5rem; touch-action: pan-y; }
+.joined .bar { fill: var(--joined); }
+.opens .bar { fill: var(--opens); }
+.base, .top { stroke: var(--line); stroke-width: 1; }
+.cursor { fill: var(--sunk); }
+.axis { display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); }
+details { margin-top: 1.25rem; }
+summary { cursor: pointer; min-height: 2.75rem; line-height: 2.75rem; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .875rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: end; padding: .375rem .5rem; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: start; white-space: nowrap; }
+
+label { display: block; margin-bottom: .375rem; }
+textarea { width: 100%; padding: .75rem; border: 1px solid var(--muted); border-radius: 6px; background: var(--paper); font-family: inherit; line-height: 1.6; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .75rem; }
+button { min-height: 2.75rem; padding: 0 1rem; border-radius: 6px; border: 1.5px solid var(--accent); background: none; font-weight: 600; }
+button { border-color: var(--opens); }
+button.main { background: #6a4ce2; color: #fff; border-color: #6a4ce2; }
+button:disabled { opacity: .5; cursor: default; }
+#said { min-height: 1.6em; margin-top: .5rem; }
+#history { list-style: none; margin: 0; padding: 0; }
+#history li { padding: .875rem 0; border-bottom: 1px solid var(--line); }
+#history .message { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.state { display: inline-block; color: #fff; font-size: .8125rem; font-weight: 700; border-radius: 3px; padding: .0625rem .5rem; margin-inline-end: .5rem; }
+.done { background: var(--good); } .sending { background: var(--busy); } .stopped { background: var(--warn); } .error { background: var(--bad); }
+progress { width: 100%; accent-color: var(--joined); }
+
+dialog { width: min(36rem, calc(100% - 2rem)); max-height: 85dvh; overflow: auto; border: 0; border-radius: 10px; padding: 1.25rem; background: var(--paper); color: var(--ink); }
+dialog::backdrop { background: rgb(0 0 0 / .55); }
+#preview { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--sunk); border-radius: 6px; padding: .75rem; margin-bottom: .75rem; }

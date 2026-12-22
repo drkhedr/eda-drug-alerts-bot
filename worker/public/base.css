@@ -1,0 +1,34 @@
+@font-face { font-family: Plex; src: url(fonts/plex-arabic-400.woff2) format("woff2"); font-weight: 400; font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: Plex; src: url(fonts/plex-arabic-700.woff2) format("woff2"); font-weight: 700; font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: Plex; src: url(fonts/plex-latin-400.woff2) format("woff2"); font-weight: 400; font-display: swap;
+  unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F, U+2122, U+2212; }
+@font-face { font-family: Plex; src: url(fonts/plex-latin-700.woff2) format("woff2"); font-weight: 700; font-display: swap;
+  unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F, U+2122, U+2212; }
+
+:root {
+  color-scheme: light;
+  --paper: #fff; --ink: #10302a; --muted: #546d67; --line: #d9e2df; --sunk: #f0f4f2;
+  --green: #0a5c4c; --on-green: #fff; --accent: #0a5c4c;
+  --recall: #b4232a; --fraud: #8a5200; --on-tag: #fff;
+  --foil: #e2e7e6; --foil-ink: #2c3b38; --hit: #ffd84d; --hit-ink: #2b2200;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0f1d1a; --ink: #e3edea; --muted: #98afa8; --line: #26403a; --sunk: #17302a;
+  --green: #0b4035; --on-green: #f2faf7; --accent: #6fd0b8;
+  --recall: #ff9a94; --fraud: #f3b963; --on-tag: #1c0f0a;
+  --foil: #33443f; --foil-ink: #e3edea; --hit: #ffd84d; --hit-ink: #2b2200;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink);
+  font: 1rem/1.6 Plex, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+button, input, textarea { font-family: inherit; }
+h1, h2, h3, p { margin: 0; }
+button, input, textarea { font-size: 1rem; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--hit); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
