@@ -1,23 +1,64 @@
 # EDA drug alerts bot
 
-Telegram bot that watches the Egyptian Drug Authority's page of recall (سحب) and commercial fraud
-(غش تجاري) notices and sends each new one, with its details, to subscribers and one channel.
+A Telegram bot that sends the Egyptian Drug Authority's (EDA) recall and commercial fraud notices to
+anyone who subscribes, soon after they are published.
 
-- **Cloudflare Worker** (`worker/`, free plan): answers `/start`, `/stop`, `/latest`, `/help` at once
-  and keeps the subscriber list.
-- **Web app** (`worker/public/`): the same Worker serves a page, opened from the bot's menu button,
-  where people browse and search the notices, and an admin panel with stats and broadcasts.
-- **GitHub Actions** (`bot.py`, `.github/workflows/bot.yml`): checks the EDA page about every 30 minutes,
-  reads the PDFs and sends the alerts. The Worker starts these checks, see below.
+**Open the bot: [t.me/edanotice_bot](https://t.me/edanotice_bot)** · Alerts channel: [@edachannelbott](https://t.me/edachannelbott)
 
-## Setup (in a phone browser; the GitHub app cannot add secrets)
+بوت تليجرام غير رسمي ينبهك عند صدور منشورات سحب الأدوية والغش التجاري من هيئة الدواء المصرية.
+
+> **Unofficial.** This project is not run by or affiliated with the EDA. Alerts can be late, incomplete
+> or missing, so check the original notice linked in each alert, or call the EDA hotline, 15301.
+
+## What it does
+
+- **Alerts:** each new notice arrives with its product, batch numbers, company, reason and a link to the
+  original PDF, as far as these can be read from it.
+- **Search:** a web app inside Telegram, in Arabic, for finding notices by product, company or batch number.
+- **Channel:** the same alerts are posted to a public channel.
+
+| Command | What it does |
+| --- | --- |
+| `/start` | Subscribe to alerts |
+| `/stop` | Unsubscribe |
+| `/latest` | Show the newest notices |
+| `/help` | About the bot |
+
+## How it works
+
+The bot runs on free plans and has two parts:
+
+- **GitHub Actions** (`bot.py`, `crawler/`, `.github/workflows/bot.yml`): checks the
+  [EDA page](https://edaegypt.gov.eg/ar/التوعية/منشورات-السحب-والغش-الدوائي-خطابات-التوعية/منشورات-دورية-للسحب-والغش-التجاري/)
+  about every 30 minutes, reads the PDFs and sends the alerts.
+- **Cloudflare Worker** (`worker/`): answers commands, keeps the subscriber list, serves the web app and
+  admin panel, and starts the checks on time.
+
+`state/` lists the notices already handled. The bot updates it by itself.
+
+## Privacy
+
+- The bot stores a subscriber's Telegram chat id and nothing else about them. The ids live in the
+  Worker's storage, and `/stop` deletes yours.
+- No chat ids are saved in this repository. If an alert is waiting to be sent again, `state/` holds a
+  code for each recipient that means nothing without the bot's token.
+- Usage statistics are daily totals; who opened the web app or used a command is not recorded.
+
+# Run your own copy
+
+## Setup
+
+This works in a phone browser; the GitHub app cannot add secrets.
+
+First fork this repository, delete the `state` folder from your fork (it lists what this bot has already
+handled), and enable workflows in your fork's Actions tab. Then:
 
 1. **Telegram:** in @BotFather send `/newbot` and copy the token. Create a channel, then add the bot
    under Administrators with permission to post.
 2. **Cloudflare:** create a free account and open **Compute > Workers & Pages** once, so the account
    gets its workers.dev address. Then create an API token with the **Edit Cloudflare Workers**
    template, limited to your account, and copy it.
-3. **GitHub:** in this repository, Settings > Secrets and variables > Actions:
+3. **GitHub:** in your fork, Settings > Secrets and variables > Actions:
    - Secrets: `TELEGRAM_BOT_TOKEN` and `CLOUDFLARE_API_TOKEN`
    - Variables: `TELEGRAM_CHANNEL` = `@yourchannel`
 4. **Start:** Actions > Drug alerts bot > Run workflow > `setup`. This deploys the Worker, connects
@@ -35,12 +76,13 @@ GitHub's own schedule can be late or skip runs, so the Worker starts the checks.
 10 minutes it looks at when the last check was, and starts one if that was over 25 minutes ago. GitHub's
 schedule stays on as a backup. This needs a GitHub token:
 
-1. Create a fine-grained personal access token limited to **only this repository**, with the repository
+1. Create a fine-grained personal access token limited to **only your fork**, with the repository
    permission **Actions: Read and write** and nothing else.
 2. Save it as the secret `CHECK_TRIGGER_TOKEN`, then run the workflow with `setup`.
 
-Without the token, only GitHub's schedule starts checks. If GitHub stops accepting the token, for
-example because it expired, the bot messages the admin once a day.
+Without the token, only GitHub's schedule starts checks, and in a fork it may need enabling in the
+Actions tab. If GitHub stops accepting the token, for example because it expired, the bot messages the
+admin once a day.
 
 ## Admin panel
 
@@ -51,7 +93,6 @@ to their Telegram ids, separated by commas. Changes apply after the next `setup`
 
 - Broadcasts go to subscribers, not to the channel, in batches of 40 to fit Cloudflare's free plan:
   very roughly 10 minutes for 5,000 people. People who blocked the bot are removed.
-- Stats are daily totals; who opened the web app or used a command is not recorded.
 
 ## Web app
 
@@ -71,16 +112,21 @@ to their Telegram ids, separated by commas. Changes apply after the next `setup`
 - GitHub emails you after three failed checks in a row, then about once a day.
 - A network failure in the middle of a send can, rarely, repeat one message.
 
-## Security and data
+## Security
 
 - The Worker accepts Telegram's calls only with a secret header, and the GitHub job only with a key.
   Both are derived from the bot token. If you change the token in BotFather, update the GitHub
-  secret and run `setup` again.
+  secret and run `setup` again. Alerts still waiting for subscribers at that moment are not sent to them.
+- Secrets belong only in GitHub's Actions secrets, never in a file.
 - The admin panel accepts Telegram's proof of identity for 6 hours after it is opened.
-- Subscriber chat ids live in the Worker's storage. `state/` here lists handled notices, plus the ids
-  still waiting for an alert that failed to send. Keep this repository private.
 
 ## Tests
 
-`pip install -r requirements.txt pytest`, `npm install` in `worker/`, then `pytest` and `node --test tests/test_search.mjs`. They use local
-stand-ins for Telegram and Cloudflare's local runtime. `crawler/` is a copy of the project's crawler.
+```
+pip install -r requirements.txt pytest
+(cd worker && npm install)
+pytest
+node --test tests/test_search.mjs
+```
+
+They use local stand-ins for Telegram and Cloudflare's local runtime, so they send nothing.

@@ -39,7 +39,7 @@ class TelegramError(Exception):
 
 class Telegram:
     def __init__(self, token):
-        self._base = f"{API}/bot{token}/"
+        self.token, self._base = token, f"{API}/bot{token}/"
         self.s = requests.Session()
 
     def call(self, method, files=None, http_timeout=60, **data):
@@ -270,7 +270,7 @@ class Bot:
         if msg["key"] in [m["key"] for m in self.state.d["outbox"]]:
             return
         # The channel's current setting is looked up when sending, so it is stored by role.
-        msg["to"] = (["channel"] if self.channel else []) + self.worker.subscribers()
+        msg["to"] = (["channel"] if self.channel else []) + list(self.recipients())
         if msg["to"]:
             self.state.d["outbox"].append(msg)
 
@@ -301,6 +301,11 @@ class Bot:
 
     # --- sending -------------------------------------------------------------------------
 
+    def recipients(self):
+        """{code: chat id} for every subscriber. The state is committed to a repository that may be
+        public, so it holds these codes, which mean nothing without the bot token, never chat ids."""
+        return {derived(self.tg.token, f"subscriber:{chat}"): chat for chat in self.worker.subscribers()}
+
     def send(self, chat, msg):
         common = {"chat_id": chat, "parse_mode": "HTML", "reply_markup": {"inline_keyboard": msg["buttons"]}}
         if msg["kind"] == "document" and len(msg["text"]) <= CAPTION_LIMIT:
@@ -321,16 +326,16 @@ class Bot:
         network failure resumes where it stopped instead of repeating or losing messages."""
         d = self.state.d
         for msg in list(d["outbox"]):
-            subscribers = set(self.worker.subscribers())
+            people = self.recipients()
             for to in list(msg["to"]):
-                if to != "channel" and to not in subscribers:   # left since it was queued
+                if to != "channel" and to not in people:   # left since it was queued
                     msg["to"].remove(to)
                     continue
                 try:
-                    self.send(self.channel if to == "channel" else to, msg)
+                    self.send(self.channel if to == "channel" else people[to], msg)
                 except TelegramError as e:
                     if to != "channel" and (e.code == 403 or "chat not found" in e.text):
-                        self.worker.unsubscribe(to)      # blocked the bot or deleted the account
+                        self.worker.unsubscribe(people[to])      # blocked the bot or deleted the account
                     else:
                         # Kept for the next run. A wrong channel setting lands here too.
                         self.problems.append(f"{msg['key'].split('|')[0]} to "
