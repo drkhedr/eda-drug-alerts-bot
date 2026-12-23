@@ -130,3 +130,8 @@ node --test tests/test_search.mjs
 ```
 
 They use local stand-ins for Telegram and Cloudflare's local runtime, so they send nothing.
+
+# License
+
+[MIT](LICENSE). The IBM Plex fonts in `worker/public/fonts/` have their own license,
+[OFL 1.1](worker/public/fonts/OFL.txt), and the notices themselves belong to the EDA.
