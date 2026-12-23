@@ -153,6 +153,17 @@ def test_person_who_left_is_skipped_in_retries(env):
     assert not fake.to(7) and not b.state.d["outbox"]
 
 
+def test_saved_state_never_holds_chat_ids(env, tmp_path):
+    fake, site, make = env
+    fake.worker.ids = [987654321]; make().check()
+    site["records"].insert(0, rec(3)); fake.fail = {"987654321": (500, "Internal")}
+    b = make(); b.check()
+    saved = "".join(f.read_text("utf-8") for f in tmp_path.iterdir())
+    assert b.state.d["outbox"] and "987654321" not in saved + str(b.problems)
+    fake.fail = {}; make().check()
+    assert len(fake.to(987654321)) == 1
+
+
 def test_blocked_user_removed_and_rate_limit_retried(env):
     fake, site, make = env
     fake.worker.ids = [7, 8]; make().check()
