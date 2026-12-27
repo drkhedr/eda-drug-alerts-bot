@@ -16,6 +16,7 @@ anyone who subscribes, soon after they are published.
   original PDF, as far as these can be read from it.
 - **Search:** a web app inside Telegram, in Arabic, for finding notices by product, company or batch number.
 - **Channel:** the same alerts are posted to a public channel.
+- **Links:** every alert ends with the addresses of the bot and the channel.
 
 | Command | What it does |
 | --- | --- |
