@@ -28,7 +28,8 @@ class Fake:
                     return
                 if "multipart" in self.headers.get("Content-Type", ""):
                     chat = raw.split(b'name="chat_id"\r\n\r\n')[1].split(b"\r\n")[0].decode()
-                    data = {"chat_id": chat, "upload": b"%PDF" in raw}
+                    caption = raw.split(b'name="caption"\r\n\r\n')[1].split(b"\r\n--")[0].decode()
+                    data = {"chat_id": chat, "upload": b"%PDF" in raw, "caption": caption}
                 elif "json" in self.headers.get("Content-Type", ""):
                     data = json.loads(raw)
                     data["chat_id"] = str(data["chat_id"])
@@ -311,3 +312,41 @@ def test_scheduled_failures_alert_third_time_then_daily(env):
 def test_fraud_notice_does_not_present_company_as_culprit():
     m = B.compose({**rec(3), "type": "غش تجاري", "reliable": True, "product": "x", "company": "Eva"})
     assert "<b>الشركة المذكورة في المنشور:</b> Eva" in m["text"]
+
+
+LINKS = ["🤖 رابط البوت: https://t.me/some_bot", "📢 رابط القناة: https://t.me/chan"]
+
+
+def test_links_come_from_the_bot_and_a_public_channel():
+    class T:
+        def call(self, method):
+            assert method == "getMe"
+            return {"username": "some_bot"}
+    assert B.share_links(T(), "@chan") == LINKS
+    assert B.share_links(T(), "-100123") == B.share_links(T(), "") == LINKS[:1]
+
+
+@pytest.mark.parametrize("reliable", [True, False])
+def test_every_alert_and_latest_end_with_the_links(env, reliable):
+    fake, site, make = env
+    fake.worker.ids = [7]; make().check()
+    assert "t.me" not in fake.worker.latest[0]["text"]
+    make(links=LINKS).check()                       # /latest is rewritten though no notice is new
+    assert not fake.sent and all(m["text"].endswith("\n".join(LINKS)) for m in fake.worker.latest)
+    site["records"].insert(0, rec(3)); site["reliable"] = reliable
+    make(links=LINKS, channel="").check()
+    d = fake.to(7)[0][2]
+    if reliable:
+        assert d["text"].endswith("\n".join(LINKS))
+    else:
+        assert d["upload"] and "https://t.me/some_bot" in d["caption"] and "https://t.me/chan" in d["caption"]
+
+
+def test_links_survive_telegram_length_limits():
+    sizes = range(3700, 4200)
+    made = [B.compose({**rec(3), "reliable": True, "pdf": True, "product": "x", "reason": "س" * n}, LINKS)
+            for n in sizes]
+    assert {m["kind"] for m in made} == {"text", "document"}
+    for m in made:
+        assert m["text"].endswith("\n".join(LINKS))
+        assert len(m["text"]) <= (B.TEXT_LIMIT if m["kind"] == "text" else B.CAPTION_LIMIT)
