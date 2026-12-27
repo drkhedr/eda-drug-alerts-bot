@@ -174,7 +174,16 @@ def web_notice(rec, pending):
         "page": encoded(rec["page_url"])}}
 
 
-def compose(rec):
+def share_links(tg, channel):
+    """Lines that lead whoever sees a forwarded or copied alert to the bot and the channel. The
+    addresses are written out, so they stay usable where only the text is copied."""
+    links = [f"🤖 رابط البوت: https://t.me/{tg.call('getMe')['username']}"]
+    if channel.startswith("@"):   # a private channel, set by its id, has no public address
+        links.append(f"📢 رابط القناة: https://t.me/{channel[1:]}")
+    return links
+
+
+def compose(rec, links=()):
     """What to send for one notice. Every value is copied from the EDA; nothing is inferred.
 
     kind "text": the details as a message. kind "document": the EDA's own PDF, for a notice
@@ -187,7 +196,7 @@ def compose(rec):
         head.insert(0, "🔄 <b>تم تحديث ملف هذا المنشور على موقع الهيئة</b>")
     readable = bool(rec.get("reliable"))
     lines = head + [""] + [f"<b>{k}:</b> {e(v)}" for _, k, v in notice_fields(rec)]
-    source = "المصدر: هيئة الدواء المصرية (بوت غير رسمي)"
+    end = ["", "المصدر: هيئة الدواء المصرية (بوت غير رسمي)"] + ([""] + list(links) if links else [])
     buttons = []
     if rec["file_url"]:
         buttons.append([{"text": "المنشور الأصلي", "url": encoded(rec["file_url"])}])
@@ -196,23 +205,24 @@ def compose(rec):
     if not buttons:
         buttons.append([{"text": "صفحة المنشورات", "url": encoded(rec["page_url"])}])
     kind = "text"
-    text = "\n".join(lines + ["", source])
+    text = "\n".join(lines + end)
     if not readable:
         note = "اقرأ التفاصيل في المنشور الأصلي" + (" المرفق." if rec.get("pdf") else ".")
-        text = "\n".join(lines + ["", note, source])
+        text = "\n".join(lines + ["", note] + end[1:])
         kind = "document" if rec.get("pdf") else "text"
     elif len(text) > TEXT_LIMIT:
-        return compose({**rec, "reliable": False})
+        return compose({**rec, "reliable": False}, links)
     return {"key": notice_key(rec), "kind": kind, "text": text, "buttons": buttons,
             "file_url": rec["file_url"], "file_id": ""}
 
 
 class Bot:
-    def __init__(self, tg, worker, folder, channel="", max_new=15, fetcher=None):
+    def __init__(self, tg, worker, folder, channel="", max_new=15, fetcher=None, links=()):
         self.tg, self.worker, self.state, self.channel, self.max_new = (
             tg, worker, State(folder), channel, max_new)
         self.fetcher = fetcher or crawler.Fetcher(2.0)
         self.tracker = crawler.NoticeTracker(folder)
+        self.links = list(links)   # the last lines of every alert
         self.problems = []
         self.listing = None   # the notices on the site now, once read without problems
 
@@ -259,7 +269,7 @@ class Bot:
                 if key not in [f"{r['id']}|{r['file_url']}" for r in d["held"]]:
                     d["held"].append(rec)
             else:
-                self.enqueue(compose(rec))
+                self.enqueue(compose(rec, self.links))
             self.state.save()
             self.tracker.mark([rec])
         if hold:
@@ -281,23 +291,23 @@ class Bot:
                 rec = self.with_details(rec)
             except Exception as e:
                 self.problems.append(f"{rec['id']}: PDF not read, sending the link only ({e})")
-            self.enqueue(compose(rec))
+            self.enqueue(compose(rec, self.links))
             self.state.d["held"].pop(0)
             self.state.save()
 
     def refresh_latest(self, records):
         """Give the Worker the messages /latest answers with, when they changed."""
-        keys = [f"{r['id']}|{r['file_url']}" for r in records[:LATEST]]
+        keys = [f"{r['id']}|{r['file_url']}" for r in records[:LATEST]] + self.links
         if records and keys != self.state.d["latest"]:
             # pdf False: the Worker sends text, so an unreadable notice gets a link, not a file.
-            newest = [compose({**self.with_details(r), "pdf": False}) for r in records[:LATEST]]
+            newest = [compose({**self.with_details(r), "pdf": False}, self.links) for r in records[:LATEST]]
             self.worker.set_latest([{"text": m["text"], "buttons": m["buttons"]} for m in newest])
             self.state.d["latest"] = keys
             self.state.save()
 
     def test_channel(self):
         records, _ = crawler.fetch_listing(self.fetcher, 1)
-        self.send(self.channel, compose(self.with_details(records[0])))
+        self.send(self.channel, compose(self.with_details(records[0]), self.links))
 
     # --- sending -------------------------------------------------------------------------
 
@@ -494,6 +504,7 @@ def main():
         return 1
     bot = Bot(tg, None, os.environ.get("STATE_DIR", "state"), channel, int(os.environ.get("MAX_NEW") or 15))
     try:
+        bot.links = share_links(tg, channel)
         bot.worker = connected_worker(tg, token)
     except (RuntimeError, TelegramError) as e:
         bot.problems.append(str(e))
